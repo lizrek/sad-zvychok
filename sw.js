@@ -1,6 +1,6 @@
 // Застосунок віддаємо лише зі збереженого набору файлів однієї версії: суміш старих і нових модулів не запускається.
 // VERSION — відбиток усіх FILES, його оновлює `node version.mjs` перед кожним комітом.
-const VERSION = '9359ddca6d1b';
+const VERSION = 'f4facac51dc6';
 const FILES = ['./', 'style.css', 'app.js', 'core.js', 'habits.js', 'plant.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png'];
 const PREFIX = 'sad-zvychok';
 const CACHE = `${PREFIX}-${VERSION}`;

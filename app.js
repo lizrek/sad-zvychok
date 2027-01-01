@@ -35,7 +35,7 @@ function load() {
     return emptyState();
   }
 }
-function save(next) {
+function save(next, draw = true) {
   state = next;
   let ok = true;
   try {
@@ -43,7 +43,7 @@ function save(next) {
   } catch {
     ok = false;
   }
-  render();
+  if (draw) render();
   if (!ok) toast('Не вдалося зберегти. Звільни місце в телефоні або збережи копію у вкладці «Ще».');
   navigator.storage?.persist?.().catch(() => {});
   return ok;
@@ -181,7 +181,7 @@ function bookCard(h) {
       <button data-act="rmbook" data-i="${n - 1}" data-k="dec-books" aria-label="Прибрати останню книгу" ${n ? '' : 'disabled'}>−</button>
       <span><b>${n}</b>/${BOOK_GOAL}</span>
       <button class="plus" data-act="book" data-d="${view}" data-k="inc-books" aria-label="Додати прочитану книгу, зараз ${n} з ${BOOK_GOAL}">+</button></div>
-    <div class="foot">${bar(Math.min(1, n / BOOK_GOAL), 'Прочитані книги', h.color)}<span>${n} з ${BOOK_GOAL} книг</span></div></article></div></section>`;
+    <div class="foot">${bar(Math.min(1, n / BOOK_GOAL), 'Прочитані книги', h.color)}<button class="chip" data-act="open" data-id="books" data-k="shelf">📖 Полиця</button></div></article></div></section>`;
 }
 
 function section(title, habits) {
@@ -289,7 +289,7 @@ function shelf() {
   return `<section><h3>Полиця: ${state.books.length} з ${BOOK_GOAL}</h3>
     <div class="shelf" aria-hidden="true">${Array.from({ length: Math.max(BOOK_GOAL, state.books.length) }, (_, i) => `<i class="${i < state.books.length ? 'on' : ''}" style="--h:${[78, 92, 84, 100, 74, 88][i % 6]}%;--c:${['#ff9cc7', '#8fcbff', '#b99bff'][i % 3]}"></i>`).join('')}</div>
     <div class="row"><button class="btn" data-act="book" data-d="${today()}" data-k="add-book">+1 книга</button></div>
-    <ul class="list">${state.books.map((b, i) => `<li><span>${bookName(b, i)}<small>${fmt(b.d)}</small></span><button class="x" data-act="rmbook" data-i="${i}" aria-label="Прибрати: ${bookName(b, i)}">×</button></li>`).join('')}</ul></section>`;
+    <ul class="list">${state.books.map((b, i) => `<li><span><input data-book="${i}" data-k="book-${i}" value="${esc(b.t)}" maxlength="200" placeholder="Книга ${i + 1}: назва за бажанням" aria-label="Назва книги ${i + 1}, за бажанням" autocomplete="off"><small>${fmt(b.d)}</small></span><button class="x" data-act="rmbook" data-i="${i}" aria-label="Прибрати: ${bookName(b, i)}">×</button></li>`).join('')}</ul></section>`;
 }
 
 function detail(h) {
@@ -501,6 +501,11 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault();
     e.target.click();
   }
+});
+// Без перемальовування: воно перебивало б набір тексту
+document.addEventListener('input', (e) => {
+  const i = e.target.dataset.book;
+  if (i) save({ ...state, books: state.books.map((b, j) => (j === +i ? { ...b, t: e.target.value.trim() } : b)) }, false);
 });
 document.addEventListener('change', (e) => {
   if (e.target.id === 'import' && e.target.files[0]) {
