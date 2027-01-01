@@ -1,6 +1,6 @@
 import { HABITS, byId, BOOK_GOAL } from './habits.js';
 import {
-  MAX_COUNT, isPortion, cupSizes, isoOf, addDays, daysBetween, mondayOf, weekDays, emptyState, countOn, derive, yearProgress,
+  MAX_COUNT, isPortion, cupSizes, doctorDue, isoOf, addDays, daysBetween, mondayOf, weekDays, emptyState, countOn, derive, yearProgress,
   activeHabits, groupProgress, streak, jumpTo, suggestedDate, parseState, plural,
 } from './core.js';
 import { plant } from './plant.js';
@@ -179,6 +179,13 @@ function suggestion() {
   return free.length ? `<p class="hint">Наступна рослина: ${free[0].emoji} ${free[0].name}, орієнтовно ${fmt(suggestedDate(state, free[0]))}.</p>` : '';
 }
 
+function doctorAsk() {
+  if (!doctorDue(state, today())) return '';
+  return `<section class="note"><h2>🩺 Запитання тижня</h2>
+    <p>Чи вдалося зробити щось для того, щоб відвідати лікарів? Чи це знову відкладено?</p>
+    <div class="row"><button class="chip" data-act="doctor" data-yes="1">Так, вдалося</button><button class="chip" data-act="doctor">Знову відкладено</button></div></section>`;
+}
+
 // ---------- екрани ----------
 function greeting() {
   const h = new Date().getHours();
@@ -206,6 +213,7 @@ function screenToday() {
       <span aria-live="polite"><b>${name}</b>, ${fmt(view)}</span>
       <button data-act="day" data-d="1" data-k="next" aria-label="Наступний день" ${diff ? '' : 'disabled'}>›</button>
     </nav>
+    ${doctorAsk()}
     ${habits.length ? '' : '<p class="hint">Тут поки порожньо. Посади або продовж звичку у вкладці «Сад».</p>'}
     ${section('Щодня', daily)}${section('Протягом тижня', weekly)}${suggestion()}`;
 }
@@ -440,6 +448,9 @@ const ACTIONS = {
   dec: ({ id }) => setCount(id, view, countOn(state, id, view) - 1),
   pour: ({ ml }) => pour(+ml),
   unpour: () => setCount('water', view, portions().slice(0, -1)),
+  doctor: ({ yes }) => {
+    if (save({ ...state, doctor: today() })) toast(yes ? '🩺 Чудово, крок зроблено!' : 'Буває. Може, один дзвінок або онлайн-запис цього тижня?');
+  },
   day: ({ d }) => { view = addDays(view, +d); render(); },
   open: ({ id }) => { openId = id; $('#detail').innerHTML = detail(byId[id]); $('#detail').showModal(); $('#detail').scrollTop = 0; },
   close: (_, el) => el.closest('dialog').close(),

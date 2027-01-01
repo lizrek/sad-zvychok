@@ -18,7 +18,7 @@ export const daysBetween = (a, b) => Math.round((toDate(b) - toDate(a)) / 864e5)
 export const mondayOf = (iso) => addDays(iso, -((toDate(iso).getDay() + 6) % 7));
 export const weekDays = (iso) => Array.from({ length: 7 }, (_, i) => addDays(mondayOf(iso), i));
 
-export const emptyState = () => ({ v: 1, habits: {}, log: {}, books: [] });
+export const emptyState = () => ({ v: 1, habits: {}, log: {}, books: [], doctor: null });
 
 // День води — список порцій у мл ([200, 400]), решта звичок — число позначок.
 export const countOn = (state, id, date) => {
@@ -87,6 +87,9 @@ export function groupProgress(state, habits, date) {
   return parts.reduce((a, b) => a + b, 0) / parts.length;
 }
 
+// Запитання про лікарів: doctor — дата останньої відповіді, наступне через 7 днів.
+export const doctorDue = (state, today) => !state.doctor || daysBetween(state.doctor, today) >= 7;
+
 // Дні поспіль, коли зроблено хоч щось. Один пропуск прощається, два поспіль обривають серію.
 export function streak(state, today) {
   const active = new Set(Object.keys(state.log).flatMap((id) => Object.keys(state.log[id]).filter((d) => countOn(state, id, d) > 0)));
@@ -142,6 +145,7 @@ export function parseState(json) {
     }
   }
   const list = (xs) => (Array.isArray(xs) ? xs.filter((x) => isObj(x) && text(x.t) && isDate(x.d)) : []);
+  if (isDate(raw.doctor)) s.doctor = raw.doctor;
   s.books = list(raw.books).map((b) => ({ t: text(b.t), d: b.d }));
   return s;
 }

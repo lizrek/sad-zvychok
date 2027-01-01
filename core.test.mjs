@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { HABITS } from './habits.js';
-import { addDays, mondayOf, emptyState, derive, yearProgress, streak, jumpTo, parseState, plural, groupProgress, activeHabits, countOn, cupSizes } from './core.js';
+import { addDays, mondayOf, emptyState, derive, yearProgress, streak, jumpTo, parseState, plural, groupProgress, activeHabits, countOn, cupSizes, doctorDue } from './core.js';
 
 const START = '2027-01-01'; // п'ятниця
 const plant = (...ids) => {
@@ -147,8 +147,17 @@ test('прибрана звичка «лікарі» зникає зі стар�
   mark(old, 'doctor', START, 1);
   old.health = [{ t: 'x', d: START, s: 0 }];
   const s = parseState(JSON.stringify(old));
-  assert.deepEqual([Object.keys(s), Object.keys(s.habits), Object.keys(s.log)], [['v', 'habits', 'log', 'books'], ['teeth'], ['teeth']]);
+  assert.deepEqual([Object.keys(s), Object.keys(s.habits), Object.keys(s.log)], [['v', 'habits', 'log', 'books', 'doctor'], ['teeth'], ['teeth']]);
   assert.equal(derive(s, 'teeth', addDays(START, 2)).n, 3);
+});
+
+test('запитання про лікарів: одразу, а після відповіді через 7 днів', () => {
+  const s = emptyState();
+  assert.equal(doctorDue(s, START), true);
+  s.doctor = START;
+  const kept = parseState(JSON.stringify(s));
+  assert.deepEqual([0, 6, 7, 30].map((n) => doctorDue(kept, addDays(START, n))), [false, false, true, true]);
+  assert.equal(parseState(JSON.stringify({ ...s, doctor: 'x' })).doctor, null);
 });
 
 test('множина', () => {
