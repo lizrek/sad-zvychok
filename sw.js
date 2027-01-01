@@ -1,25 +1,36 @@
-// Спершу мережа (щоб оновлення приходили самі), без неї — збережена копія.
-const CACHE = 'sad-zvychok';
+// Застосунок віддаємо лише зі збереженого набору файлів однієї версії: суміш старих і нових модулів не запускається.
+// VERSION — відбиток усіх FILES, його оновлює `node version.mjs` перед кожним комітом.
+const VERSION = '9359ddca6d1b';
 const FILES = ['./', 'style.css', 'app.js', 'core.js', 'habits.js', 'plant.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png'];
+const PREFIX = 'sad-zvychok';
+const CACHE = `${PREFIX}-${VERSION}`;
 
-self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
-});
-self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+self.addEventListener('install', (e) => e.waitUntil((async () => {
+  // ?v= обходить кеш хостингу, де ще до 10 хвилин можуть лежати старі файли
+  const parts = await Promise.all(FILES.map(async (f) => {
+    const res = await fetch(`${f}?v=${VERSION}`, { cache: 'reload' });
+    if (!res.ok) throw new Error(`${f}: ${res.status}`);
+    return { f, type: res.headers.get('content-type'), body: await res.arrayBuffer() };
+  }));
+  const digest = await crypto.subtle.digest('SHA-256', await new Blob(parts.map((p) => p.body)).arrayBuffer());
+  const hash = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 12);
+  if (hash !== VERSION) throw new Error('mixed release'); // лишаємось на попередній версії, браузер спробує пізніше
+  const cache = await caches.open(CACHE);
+  await Promise.all(parts.map((p) => cache.put(p.f, new Response(p.body, { headers: { 'content-type': p.type } }))));
+})()));
+
+self.addEventListener('activate', (e) => e.waitUntil((async () => {
+  for (const k of await caches.keys()) if (k.startsWith(PREFIX) && k !== CACHE) await caches.delete(k);
+  await self.clients.claim();
+})()));
+
+self.addEventListener('message', (e) => { if (e.data === 'update') self.skipWaiting(); });
+
 self.addEventListener('fetch', (e) => {
-  const url = new URL(e.request.url);
-  if (e.request.method !== 'GET' || url.origin !== location.origin) return;
+  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
-    try {
-      const res = await fetch(e.request, { cache: 'no-cache', signal: AbortSignal.timeout(3000) });
-      if (!res.ok) throw new Error(res.status);
-      // Дочитуємо тіло тут: якщо мережа зависне посередині, візьмемо збережену копію.
-      const full = new Response(await res.blob(), res);
-      e.waitUntil(cache.put(e.request, full.clone()));
-      return full;
-    } catch {
-      return (await cache.match(e.request, { ignoreSearch: true })) ?? (e.request.mode === 'navigate' ? await cache.match('./') : undefined) ?? Response.error();
-    }
+    const key = e.request.mode === 'navigate' ? './' : e.request;
+    return (await cache.match(key, { ignoreSearch: true })) ?? fetch(e.request);
   })());
 });

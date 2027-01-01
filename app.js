@@ -544,4 +544,4 @@ document.addEventListener('visibilitychange', () => {
 });
 
 route();
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+window.booted = true; // для скрипта оновлення в index.html

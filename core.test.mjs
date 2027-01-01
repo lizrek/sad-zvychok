@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { HABITS } from './habits.js';
 import { addDays, mondayOf, emptyState, derive, yearProgress, streak, jumpTo, parseState, plural, groupProgress, activeHabits, countOn, cupSizes, doctorDue, growth } from './core.js';
+import { actual, written } from './version.mjs';
 
 const START = '2027-01-01'; // п'ятниця
 const plant = (...ids) => {
@@ -172,6 +173,8 @@ test('книги: рослина росте що три книги, старі �
   assert.equal(yearProgress(s, 'books', START), 1);
   assert.equal(streak(parseState(JSON.stringify(s)), addDays(START, 4)), 5);
 });
+
+test('відбиток версії у sw.js свіжий (інакше запусти node version.mjs)', () => assert.equal(written(), actual()));
 
 test('множина', () => {
   const f = ['день', 'дні', 'днів'];

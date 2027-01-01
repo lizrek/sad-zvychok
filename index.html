@@ -13,7 +13,7 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<main id="main"><noscript>Саду потрібен JavaScript.</noscript></main>
+<main id="main"><noscript>Саду потрібен JavaScript.</noscript><p class="hint" id="boot">Сад прокидається…</p></main>
 <nav id="tabs" aria-label="Розділи" hidden>
   <a href="#today"><span aria-hidden="true">🌤️</span>Сьогодні</a>
   <a href="#garden"><span aria-hidden="true">🪴</span>Сад</a>
@@ -23,6 +23,27 @@
 <dialog id="timer" aria-label="Таймер"></dialog>
 <dialog id="party" aria-label="Новий рівень"></dialog>
 <div id="toast" role="status"></div>
+<script>
+  // Окремо від app.js, щоб оновлення спрацювало, навіть якщо сам застосунок не запустився.
+  setTimeout(() => {
+    if (!window.booted) document.getElementById('boot').innerHTML = 'Не вдалося відкрити сад. Твої дані на місці. <button class="btn" onclick="location.reload()">Спробувати ще раз</button>';
+  }, 8000);
+  if ('serviceWorker' in navigator) {
+    const sw = navigator.serviceWorker;
+    const hadOld = !!sw.controller;
+    sw.addEventListener('controllerchange', () => { if (hadOld || !window.booted) location.reload(); });
+    sw.register('./sw.js').then((reg) => {
+      // Нова версія вмикається, лише коли не відкрито таймер чи інше вікно.
+      const apply = () => { if (!document.querySelector('dialog[open]')) reg.waiting?.postMessage('update'); };
+      reg.addEventListener('updatefound', () => reg.installing.addEventListener('statechange', apply));
+      document.addEventListener('visibilitychange', () => {
+        apply();
+        if (document.visibilityState === 'visible') reg.update().catch(() => {});
+      });
+      apply();
+    }).catch(() => {});
+  }
+</script>
 <script type="module" src="app.js"></script>
 </body>
 </html>
