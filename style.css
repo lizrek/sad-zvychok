@@ -167,9 +167,6 @@ dialog[open] { animation: rise .22s ease-out; }
 .list li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .list li > span { flex: 1 1 calc(100% - 52px); min-width: 0; overflow-wrap: anywhere; }
 .list small { display: block; }
-.list .past > span { color: var(--soft); text-decoration: line-through; }
-.list .chip { order: 1; }
-.list .chip.s0 { background: var(--pink); } .list .chip.s1 { background: var(--blue); } .list .chip.s2 { background: var(--violet); }
 
 #party { margin: auto; border-radius: 28px; width: min(92%, 380px); overflow: hidden; }
 .party { padding: 28px 24px; text-align: center; display: grid; gap: 12px; justify-items: center; position: relative; }

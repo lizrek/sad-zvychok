@@ -18,7 +18,7 @@ export const daysBetween = (a, b) => Math.round((toDate(b) - toDate(a)) / 864e5)
 export const mondayOf = (iso) => addDays(iso, -((toDate(iso).getDay() + 6) % 7));
 export const weekDays = (iso) => Array.from({ length: 7 }, (_, i) => addDays(mondayOf(iso), i));
 
-export const emptyState = () => ({ v: 1, habits: {}, log: {}, books: [], health: [] });
+export const emptyState = () => ({ v: 1, habits: {}, log: {}, books: [] });
 
 // День води — список порцій у мл ([200, 400]), решта звичок — число позначок.
 export const countOn = (state, id, date) => {
@@ -143,7 +143,6 @@ export function parseState(json) {
   }
   const list = (xs) => (Array.isArray(xs) ? xs.filter((x) => isObj(x) && text(x.t) && isDate(x.d)) : []);
   s.books = list(raw.books).map((b) => ({ t: text(b.t), d: b.d }));
-  s.health = list(raw.health).map((q) => ({ t: text(q.t), d: q.d, s: [0, 1, 2].includes(q.s) ? q.s : 0 }));
   return s;
 }
 

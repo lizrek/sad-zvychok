@@ -112,13 +112,13 @@ test('імпорт: своя копія відновлюється, сміття
     v: 1,
     habits: { teeth: { start: '2027-02-31' }, water: { start: START, jumps: { [START]: 99 } }, nope: { start: START } },
     log: { water: { [START]: -5, '0001-01-01': 3, '2027-01-02': 3, '2027-01-03': [200, -1, 'x', 99999, 400], '2027-01-04': ['x'] }, floss: { [START]: -5, '2027-01-02': 999 } },
-    books: [{ t: 5 }, 'x'], health: 'x',
+    books: [{ t: 5 }, 'x'],
   }));
   assert.deepEqual(Object.keys(dirty.habits), ['water']);
   assert.deepEqual(dirty.habits.water.jumps, {});
   assert.deepEqual(dirty.log.water, { '2027-01-02': [250, 250, 250], '2027-01-03': [200, 400] });
   assert.deepEqual(dirty.log.floss, { '2027-01-02': 30 });
-  assert.deepEqual([dirty.books, dirty.health], [[], []]);
+  assert.deepEqual(dirty.books, []);
 });
 
 test('вода: порції додаються, серія їх бачить, старі склянки стають порціями по 250 мл', () => {
@@ -139,6 +139,16 @@ test('кнопки порцій: типові, далі останні розм�
   assert.deepEqual(cupSizes(emptyState()), [200, 300, 500]);
   s.log.water = { '2027-01-02': [450, 180], [START]: [700, 330, 250] };
   assert.deepEqual(cupSizes(s), [180, 250, 330, 450]);
+});
+
+test('прибрана звичка «лікарі» зникає зі старих даних, решта лишається', () => {
+  const old = plant('teeth', 'doctor');
+  mark(old, 'teeth', START, 3);
+  mark(old, 'doctor', START, 1);
+  old.health = [{ t: 'x', d: START, s: 0 }];
+  const s = parseState(JSON.stringify(old));
+  assert.deepEqual([Object.keys(s), Object.keys(s.habits), Object.keys(s.log)], [['v', 'habits', 'log', 'books'], ['teeth'], ['teeth']]);
+  assert.equal(derive(s, 'teeth', addDays(START, 2)).n, 3);
 });
 
 test('множина', () => {

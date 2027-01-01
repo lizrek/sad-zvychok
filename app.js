@@ -15,7 +15,6 @@ const fmt = (iso, opts = { day: 'numeric', month: 'long' }) => new Date(`${iso}T
 const DAYS = ['день', 'дні', 'днів'];
 const WEEKS = ['тиждень', 'тижні', 'тижнів'];
 const STAGE_NAMES = ['насінина', 'паросток', 'листя', 'бутон', 'цвіте'];
-const HEALTH = ['Треба записатися', 'Записано', 'Вирішено'];
 
 let state = load();
 let view = today(); // день, який зараз відмічаємо
@@ -159,7 +158,7 @@ function card(h) {
       ${bar(d.n / d.level.need, `${h.name}, рівень ${d.lvl + 1}`, h.color)}
       <span>${d.full ? (d.lvl === 3 ? 'Цвіте 🌸' : 'Рівень пройдено ✨') : `Рівень ${d.lvl + 1}: ${levelText(h, d)}`}</span>
       ${d.level.timer ? `<button class="chip" data-act="timer" data-id="${h.id}" data-k="tm-${h.id}">⏱ ${d.level.timer.min} хв</button>` : ''}
-      ${h.id === 'books' || h.id === 'doctor' ? `<button class="chip" data-act="open" data-id="${h.id}" data-k="ls-${h.id}">${h.id === 'books' ? `Полиця: ${state.books.length} з ${BOOK_GOAL}` : 'Список питань'}</button>` : ''}
+      ${h.id === 'books' ? `<button class="chip" data-act="open" data-id="books" data-k="ls-books">Полиця: ${state.books.length} з ${BOOK_GOAL}</button>` : ''}
     </div></article>`;
 }
 
@@ -178,14 +177,6 @@ function suggestion() {
       <div class="row">${ready.map((h) => `<button class="chip" data-act="open" data-id="${h.id}" data-k="sg-${h.id}">${h.emoji} ${h.name}</button>`).join('')}</div></section>`;
   }
   return free.length ? `<p class="hint">Наступна рослина: ${free[0].emoji} ${free[0].name}, орієнтовно ${fmt(suggestedDate(state, free[0]))}.</p>` : '';
-}
-
-function healthAlert() {
-  const q = state.health.find((x) => x.s === 0 && daysBetween(x.d, today()) >= 3);
-  if (!q) return '';
-  const n = daysBetween(q.d, today());
-  return `<section class="note"><h2>Час записатися до лікаря</h2><p>«${esc(q.t)}» чекає вже ${n} ${plural(n, DAYS)}.</p>
-    <div class="row"><button class="chip" data-act="open" data-id="doctor" data-k="alert">Відкрити список</button></div></section>`;
 }
 
 // ---------- екрани ----------
@@ -215,7 +206,6 @@ function screenToday() {
       <span aria-live="polite"><b>${name}</b>, ${fmt(view)}</span>
       <button data-act="day" data-d="1" data-k="next" aria-label="Наступний день" ${diff ? '' : 'disabled'}>›</button>
     </nav>
-    ${healthAlert()}
     ${habits.length ? '' : '<p class="hint">Тут поки порожньо. Посади або продовж звичку у вкладці «Сад».</p>'}
     ${section('Щодня', daily)}${section('Протягом тижня', weekly)}${suggestion()}`;
 }
@@ -248,8 +238,7 @@ function screenMore() {
     <section class="panel"><h2>Резервна копія</h2>
       <p>Усе зберігається лише в цьому телефоні. Якщо очистити дані Chrome або змінити телефон, сад зникне. Зберігай копію раз на місяць.</p>
       <div class="row"><button class="btn" data-act="export">Зберегти копію</button>
-      <label class="btn ghost" tabindex="0" role="button" data-k="imp">Відновити з копії<input id="import" type="file" accept=".json,application/json" hidden></label></div>
-      <p class="hint">У копії є книги й питання до лікарів, тож не викладай її у відкритий доступ.</p></section>
+      <label class="btn ghost" tabindex="0" role="button" data-k="imp">Відновити з копії<input id="import" type="file" accept=".json,application/json" hidden></label></div></section>
     <section class="panel"><h2>Як росте сад</h2>
       <p>Рослина росте за накопичені дні або тижні. Пропуск нічого не забирає: продовжуй з того самого місця. Серія 🔥 не обривається через один пропущений день. Обривають її два пропуски поспіль.</p>
       <p>Поради тут загальні й не замінюють лікаря.</p></section>`;
@@ -272,14 +261,6 @@ function shelf() {
     <form data-form="book" class="row"><label class="sr" for="book">Назва дочитаної книги</label><input id="book" maxlength="200" required placeholder="Назва дочитаної книги" autocomplete="off"><button class="btn">Додати</button></form>
     <ul class="list">${state.books.map((b, i) => `<li><span>${esc(b.t)}<small>${fmt(b.d)}</small></span><button class="x" data-act="rmbook" data-i="${i}" aria-label="Прибрати: ${esc(b.t)}">×</button></li>`).join('')}</ul></section>`;
 }
-function healthList() {
-  return `<section><h3>Список питань</h3>
-    <form data-form="health" class="row"><label class="sr" for="health">Що турбує</label><input id="health" maxlength="200" required placeholder="Що турбує?" autocomplete="off"><button class="btn">Додати</button></form>
-    <ul class="list">${state.health.map((q, i) => `<li class="${q.s === 2 ? 'past' : ''}"><span>${esc(q.t)}<small>${fmt(q.d)}</small></span>
-      <button class="chip s${q.s}" data-act="health" data-i="${i}" data-k="hq-${i}" aria-label="Стан: ${HEALTH[q.s]}. Змінити">${HEALTH[q.s]}</button>
-      <button class="x" data-act="rmhealth" data-i="${i}" aria-label="Прибрати: ${esc(q.t)}">×</button></li>`).join('')}</ul>
-    ${state.health.length ? '<p class="hint">Натисни на стан, щоб змінити його.</p>' : ''}</section>`;
-}
 
 function detail(h) {
   const hs = state.habits[h.id];
@@ -291,7 +272,7 @@ function detail(h) {
     <p>${h.why}</p>
     ${hs ? '' : `<button class="btn big" data-act="plant" data-id="${h.id}">Посадити</button>`}
     <p class="micro"><b>Мікрокрок на будь-який день.</b> ${h.micro}</p>
-    ${h.id === 'books' && hs ? shelf() : ''}${h.id === 'doctor' && hs ? healthList() : ''}
+    ${h.id === 'books' && hs ? shelf() : ''}
     <section><h3>Шлях</h3><ol class="path">${h.levels.map((l, i) => {
       const st = !d ? 'next' : i < d.lvl || (i === d.lvl && d.full) ? 'past' : i === d.lvl ? 'now' : 'next';
       return `<li class="${st}"><span class="node" aria-hidden="true">${st === 'past' ? '✓' : i + 1}</span><div><b>${l.title}</b><p>${l.how}</p>
@@ -471,8 +452,6 @@ const ACTIONS = {
   },
   timer: ({ id }) => openTimer(byId[id]),
   run: runTimer,
-  health: ({ i }) => save({ ...state, health: state.health.map((q, j) => (j === +i ? { ...q, s: (q.s + 1) % 3 } : q)) }),
-  rmhealth: ({ i }) => confirm(`Прибрати «${state.health[i].t}» зі списку?`) && save({ ...state, health: without(state.health, +i) }),
   rmbook: ({ i }) => confirm(`Прибрати «${state.books[i].t}» з полиці?`) && save({ ...state, books: without(state.books, +i) }),
   export: exportFile,
   remind,
@@ -509,11 +488,7 @@ document.addEventListener('submit', (e) => {
   if (e.target.dataset.form === 'water') { pour(Number(input.value)); return; }
   const t = input.value.trim();
   if (!t) return;
-  const book = e.target.dataset.form === 'book';
-  const ok = save(book
-    ? { ...state, books: [...state.books, { t, d: today() }] }
-    : { ...state, health: [...state.health, { t, d: today(), s: 0 }] });
-  if (ok) toast(book ? '📚 Книга на полиці!' : 'Записано.');
+  if (save({ ...state, books: [...state.books, { t, d: today() }] })) toast('📚 Книга на полиці!');
 });
 $('#detail').addEventListener('close', () => { openId = null; });
 $('#timer').addEventListener('close', () => { timer?.audio?.close(); stopTimer(); });
