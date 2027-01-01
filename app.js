@@ -1,6 +1,6 @@
 import { HABITS, byId, BOOK_GOAL } from './habits.js';
 import {
-  MAX_COUNT, isPortion, cupSizes, doctorDue, isoOf, addDays, daysBetween, mondayOf, weekDays, emptyState, countOn, derive, yearProgress,
+  MAX_COUNT, isPortion, cupSizes, doctorDue, isoOf, addDays, daysBetween, mondayOf, weekDays, emptyState, countOn, derive, growth, yearProgress,
   activeHabits, groupProgress, streak, jumpTo, suggestedDate, parseState, plural,
 } from './core.js';
 import { plant } from './plant.js';
@@ -70,7 +70,12 @@ function setCount(id, date, value) {
   save({ ...state, log: { ...state.log, [id]: days } });
   const after = derive(state, id, date);
   if (added) navigator.vibrate?.(after.done && !before.done ? [20, 40, 30] : 12);
-  if (after.full && !before.full && after.lvl === before.lvl) celebrate(byId[id], after);
+  if (after.full && !before.full && after.lvl === before.lvl) {
+    const h = byId[id];
+    celebrate(h, after.stage, after.stage === 4
+      ? `«${h.name}» тепер частина твого життя. Можна й далі відмічати, а можна просто жити.`
+      : `Рівень «${after.level.title}» пройдено. ${h.freq === 'day' ? 'Завтра' : 'З понеділка'} почнеться «${h.levels[after.lvl + 1].title}».`);
+  }
 }
 const portions = () => state.log.water?.[view] ?? [];
 function pour(ml) {
@@ -86,17 +91,22 @@ function plantHabits(ids) {
   }
   return save({ ...state, habits, log });
 }
-function celebrate(h, d) {
-  const last = d.lvl === h.levels.length - 1;
-  const next = h.levels[d.lvl + 1];
+function addBook(d) {
+  if (!save({ ...state, books: [...state.books, { t: '', d }] })) return;
+  const n = state.books.length;
+  navigator.vibrate?.(12);
+  const { stage, grow } = growth(state, 'books', today());
+  if (grow === 0 && n <= BOOK_GOAL) {
+    celebrate(byId.books, stage, n === BOOK_GOAL ? `${BOOK_GOAL} книг з домашньої бібліотеки. Ціль року виконано!` : `Уже ${n} з ${BOOK_GOAL} книг.`);
+  } else toast('📚 Книга на полиці!');
+}
+function celebrate(h, stage, text) {
   const d2 = $('#party');
   d2.innerHTML = `<div class="party">
     <div class="confetti" aria-hidden="true">${Array.from({ length: 18 }, (_, i) => `<i style="--i:${i}"></i>`).join('')}</div>
-    ${plant(h, d.stage, true)}
-    <h2>${last ? 'Квітка розпустилась!' : 'Рослина підросла!'}</h2>
-    <p>${last
-      ? `«${h.name}» тепер частина твого життя. Можна й далі відмічати, а можна просто жити.`
-      : `Рівень «${d.level.title}» пройдено. ${h.freq === 'day' ? 'Завтра' : 'З понеділка'} почнеться «${next.title}».`}</p>
+    ${plant(h, stage, true)}
+    <h2>${stage === 4 ? 'Квітка розпустилась!' : 'Рослина підросла!'}</h2>
+    <p>${text}</p>
     <button class="btn" data-act="close">Ура</button></div>`;
   d2.showModal();
 }
@@ -108,9 +118,10 @@ const bar = (x, label, color = '') =>
 function plantOn(h, date) {
   const hs = state.habits[h.id];
   if (!hs) return plant(h, -1);
-  const d = derive(state, h.id, date);
-  const awake = !hs.paused && (countOn(state, h.id, date) > 0 || (h.freq === 'week' && d.done));
-  return plant(h, d.stage, awake, d.full ? 0 : d.n / d.level.need);
+  const { stage, grow } = growth(state, h.id, date);
+  const done = h.freq === 'year' ? state.books.some((b) => b.d === date)
+    : countOn(state, h.id, date) > 0 || (h.freq === 'week' && derive(state, h.id, date).done);
+  return plant(h, stage, !hs.paused && done, grow);
 }
 
 const levelText = (h, d) => `${d.n} з ${d.level.need} ${plural(d.level.need, h.freq === 'day' ? ['дня', 'днів', 'днів'] : ['тижня', 'тижнів', 'тижнів'])}`;
@@ -158,8 +169,19 @@ function card(h) {
       ${bar(d.n / d.level.need, `${h.name}, рівень ${d.lvl + 1}`, h.color)}
       <span>${d.full ? (d.lvl === 3 ? 'Цвіте 🌸' : 'Рівень пройдено ✨') : `Рівень ${d.lvl + 1}: ${levelText(h, d)}`}</span>
       ${d.level.timer ? `<button class="chip" data-act="timer" data-id="${h.id}" data-k="tm-${h.id}">⏱ ${d.level.timer.min} хв</button>` : ''}
-      ${h.id === 'books' ? `<button class="chip" data-act="open" data-id="books" data-k="ls-books">Полиця: ${state.books.length} з ${BOOK_GOAL}</button>` : ''}
     </div></article>`;
+}
+
+function bookCard(h) {
+  const n = state.books.length;
+  return `<section><div class="head"><h2>Протягом року</h2></div><div class="cards"><article class="card" style="--c:${h.color}">
+    <button class="tile" data-act="open" data-id="books" data-k="tile-books" aria-label="Докладніше: ${h.name}">${h.emoji}</button>
+    <div class="body"><h3>${h.name}</h3><p>${h.how}</p></div>
+    <div class="stepper">
+      <button data-act="rmbook" data-i="${n - 1}" data-k="dec-books" aria-label="Прибрати останню книгу" ${n ? '' : 'disabled'}>−</button>
+      <span><b>${n}</b>/${BOOK_GOAL}</span>
+      <button class="plus" data-act="book" data-d="${view}" data-k="inc-books" aria-label="Додати прочитану книгу, зараз ${n} з ${BOOK_GOAL}">+</button></div>
+    <div class="foot">${bar(Math.min(1, n / BOOK_GOAL), 'Прочитані книги', h.color)}<span>${n} з ${BOOK_GOAL} книг</span></div></article></div></section>`;
 }
 
 function section(title, habits) {
@@ -215,7 +237,7 @@ function screenToday() {
     </nav>
     ${doctorAsk()}
     ${habits.length ? '' : '<p class="hint">Тут поки порожньо. Посади або продовж звичку у вкладці «Сад».</p>'}
-    ${section('Щодня', daily)}${section('Протягом тижня', weekly)}${suggestion()}`;
+    ${section('Щодня', daily)}${section('Протягом тижня', weekly)}${habits.filter((h) => h.freq === 'year').map(bookCard).join('')}${suggestion()}`;
 }
 
 function screenGarden() {
@@ -224,12 +246,11 @@ function screenGarden() {
   return `<header class="plain"><h1>Твій сад</h1><p>Посаджено ${planted.length} з ${HABITS.length}. Увесь рік: ${pct(total)}%</p>${bar(total, 'Прогрес за рік')}</header>
     <div class="garden">${HABITS.map((h) => {
       const hs = state.habits[h.id];
-      const d = hs && derive(state, h.id, today());
       const y = hs ? yearProgress(state, h.id, today()) : 0;
       return `<button class="plot" data-act="open" data-id="${h.id}" data-k="plot-${h.id}" style="--c:${h.color}">
         ${plantOn(h, today())}
         <b>${h.name}</b>
-        ${hs ? `${bar(y, `${h.name}, за рік`, h.color)}<small>${hs.paused ? 'на паузі' : h.id === 'books' ? `${state.books.length} з ${BOOK_GOAL} книг` : `${STAGE_NAMES[d.stage]}, ${pct(y)}%`}</small>`
+        ${hs ? `${bar(y, `${h.name}, за рік`, h.color)}<small>${hs.paused ? 'на паузі' : h.id === 'books' ? `${state.books.length} з ${BOOK_GOAL} книг` : `${STAGE_NAMES[growth(state, h.id, today()).stage]}, ${pct(y)}%`}</small>`
           : `<small>${suggestedDate(state, h) <= today() ? 'можна садити' : `радимо з ${fmt(suggestedDate(state, h))}`}</small>`}
       </button>`;
     }).join('')}</div>`;
@@ -263,31 +284,32 @@ function screenWelcome() {
     <p class="hint">Уже є сад на іншому телефоні? <label class="link" tabindex="0" role="button">Відновити з копії<input id="import" type="file" accept=".json,application/json" hidden></label></p></div>`;
 }
 
+const bookName = (b, i) => esc(b.t) || `Книга ${i + 1}`;
 function shelf() {
   return `<section><h3>Полиця: ${state.books.length} з ${BOOK_GOAL}</h3>
     <div class="shelf" aria-hidden="true">${Array.from({ length: Math.max(BOOK_GOAL, state.books.length) }, (_, i) => `<i class="${i < state.books.length ? 'on' : ''}" style="--h:${[78, 92, 84, 100, 74, 88][i % 6]}%;--c:${['#ff9cc7', '#8fcbff', '#b99bff'][i % 3]}"></i>`).join('')}</div>
-    <form data-form="book" class="row"><label class="sr" for="book">Назва дочитаної книги</label><input id="book" maxlength="200" required placeholder="Назва дочитаної книги" autocomplete="off"><button class="btn">Додати</button></form>
-    <ul class="list">${state.books.map((b, i) => `<li><span>${esc(b.t)}<small>${fmt(b.d)}</small></span><button class="x" data-act="rmbook" data-i="${i}" aria-label="Прибрати: ${esc(b.t)}">×</button></li>`).join('')}</ul></section>`;
+    <div class="row"><button class="btn" data-act="book" data-d="${today()}" data-k="add-book">+1 книга</button></div>
+    <ul class="list">${state.books.map((b, i) => `<li><span>${bookName(b, i)}<small>${fmt(b.d)}</small></span><button class="x" data-act="rmbook" data-i="${i}" aria-label="Прибрати: ${bookName(b, i)}">×</button></li>`).join('')}</ul></section>`;
 }
 
 function detail(h) {
   const hs = state.habits[h.id];
-  const d = hs && derive(state, h.id, today());
+  const d = hs && h.levels && derive(state, h.id, today());
   const from = addDays(mondayOf(today()), -28);
   return `<div class="detail" style="--c:${h.color}">
     <button class="x close" data-act="close" data-k="close" aria-label="Закрити">×</button>
     <div class="intro">${plantOn(h, today())}<div><h2>${h.name}</h2><p>${h.goal}</p></div></div>
     <p>${h.why}</p>
     ${hs ? '' : `<button class="btn big" data-act="plant" data-id="${h.id}">Посадити</button>`}
-    <p class="micro"><b>Мікрокрок на будь-який день.</b> ${h.micro}</p>
+    ${h.micro ? `<p class="micro"><b>Мікрокрок на будь-який день.</b> ${h.micro}</p>` : ''}
     ${h.id === 'books' && hs ? shelf() : ''}
-    <section><h3>Шлях</h3><ol class="path">${h.levels.map((l, i) => {
+    ${h.levels ? `<section><h3>Шлях</h3><ol class="path">${h.levels.map((l, i) => {
       const st = !d ? 'next' : i < d.lvl || (i === d.lvl && d.full) ? 'past' : i === d.lvl ? 'now' : 'next';
       return `<li class="${st}"><span class="node" aria-hidden="true">${st === 'past' ? '✓' : i + 1}</span><div><b>${l.title}</b><p>${l.how}</p>
         ${st === 'now' ? `${bar(d.n / l.need, `Рівень ${i + 1}`, h.color)}<small>${levelText(h, d)}</small>` : `<small>${l.need} ${plural(l.need, h.freq === 'day' ? DAYS : WEEKS)}</small>`}
         ${d && !hs.paused && i !== d.lvl ? `<button class="link" data-act="jump" data-id="${h.id}" data-l="${i}" data-k="j-${i}">${i > d.lvl ? 'Я вже це вмію, почати звідси' : 'Повернутися сюди'}</button>` : ''}</div></li>`;
-    }).join('')}</ol></section>
-    ${hs ? `<section><h3>Останні 5 тижнів</h3><div class="heat" role="img" aria-label="Позначки за останні п'ять тижнів">${Array.from({ length: 35 }, (_, i) => {
+    }).join('')}</ol></section>` : ''}
+    ${d ? `<section><h3>Останні 5 тижнів</h3><div class="heat" role="img" aria-label="Позначки за останні п'ять тижнів">${Array.from({ length: 35 }, (_, i) => {
       const x = addDays(from, i);
       const t = h.freq === 'day' ? derive(state, h.id, x).level.target : 1;
       return `<i style="--o:${x > today() ? 0 : Math.min(1, countOn(state, h.id, x) / t)}" class="${x === today() ? 'now' : ''}"></i>`;
@@ -463,7 +485,8 @@ const ACTIONS = {
   },
   timer: ({ id }) => openTimer(byId[id]),
   run: runTimer,
-  rmbook: ({ i }) => confirm(`Прибрати «${state.books[i].t}» з полиці?`) && save({ ...state, books: without(state.books, +i) }),
+  book: ({ d }) => addBook(d),
+  rmbook: ({ i }) => confirm(`Прибрати «${state.books[i].t || `Книга ${+i + 1}`}» з полиці?`) && save({ ...state, books: without(state.books, +i) }),
   export: exportFile,
   remind,
   install: async () => { await installEvent.prompt(); installEvent = null; render(); },
@@ -496,10 +519,7 @@ document.addEventListener('change', (e) => {
 document.addEventListener('submit', (e) => {
   e.preventDefault();
   const input = e.target.querySelector('input');
-  if (e.target.dataset.form === 'water') { pour(Number(input.value)); return; }
-  const t = input.value.trim();
-  if (!t) return;
-  if (save({ ...state, books: [...state.books, { t, d: today() }] })) toast('📚 Книга на полиці!');
+  pour(Number(input.value));
 });
 $('#detail').addEventListener('close', () => { openId = null; });
 $('#timer').addEventListener('close', () => { timer?.audio?.close(); stopTimer(); });

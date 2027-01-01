@@ -162,7 +162,6 @@ dialog[open] { animation: rise .22s ease-out; }
 .shelf { display: flex; align-items: flex-end; gap: 4px; height: 90px; border-bottom: 8px solid var(--ground); margin-top: 10px; padding: 0 6px; }
 .shelf i { flex: 1; height: var(--h); border-radius: 5px 5px 0 0; border: 2px dashed var(--line); border-bottom: 0; }
 .shelf i.on { background: var(--c); border: 0; }
-.detail form input { flex: 1; }
 .list { list-style: none; padding: 0; }
 .list li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .list li > span { flex: 1 1 calc(100% - 52px); min-width: 0; overflow-wrap: anywhere; }

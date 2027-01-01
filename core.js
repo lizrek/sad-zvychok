@@ -75,6 +75,16 @@ export function yearProgress(state, id, date) {
   return (sum(levels.slice(0, d.lvl)) + d.n) / sum(levels);
 }
 
+// Вигляд рослини: stage 0–4 і grow — частка шляху до наступної стадії. Книги ростуть що три прочитані.
+export function growth(state, id, date) {
+  if (id === 'books') {
+    const q = (Math.min(state.books.length, BOOK_GOAL) / BOOK_GOAL) * 4;
+    return { stage: Math.floor(q), grow: q % 1 };
+  }
+  const d = derive(state, id, date);
+  return { stage: d.stage, grow: d.full ? 0 : d.n / d.level.need };
+}
+
 export const activeHabits = (state, date) =>
   HABITS.filter((h) => state.habits[h.id] && !state.habits[h.id].paused && state.habits[h.id].start <= date);
 
@@ -132,7 +142,7 @@ export function parseState(json) {
   for (const { id, levels, ml } of HABITS) {
     const hs = raw.habits[id];
     if (isObj(hs) && isDate(hs.start)) {
-      const jumps = Object.entries(isObj(hs.jumps) ? hs.jumps : {}).filter(([d, l]) => isDate(d) && Number.isInteger(l) && levels[l]);
+      const jumps = Object.entries(isObj(hs.jumps) ? hs.jumps : {}).filter(([d, l]) => isDate(d) && Number.isInteger(l) && levels?.[l]);
       s.habits[id] = { start: hs.start, paused: hs.paused === true, jumps: Object.fromEntries(jumps) };
     }
     if (isObj(raw.log[id])) {
@@ -144,7 +154,7 @@ export function parseState(json) {
       s.log[id] = Object.fromEntries(days.filter(([, c]) => (ml ? c.length : c)));
     }
   }
-  const list = (xs) => (Array.isArray(xs) ? xs.filter((x) => isObj(x) && text(x.t) && isDate(x.d)) : []);
+  const list = (xs) => (Array.isArray(xs) ? xs.filter((x) => isObj(x) && isDate(x.d)) : []);
   if (isDate(raw.doctor)) s.doctor = raw.doctor;
   s.books = list(raw.books).map((b) => ({ t: text(b.t), d: b.d }));
   return s;

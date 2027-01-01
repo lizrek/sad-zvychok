@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { HABITS } from './habits.js';
-import { addDays, mondayOf, emptyState, derive, yearProgress, streak, jumpTo, parseState, plural, groupProgress, activeHabits, countOn, cupSizes, doctorDue } from './core.js';
+import { addDays, mondayOf, emptyState, derive, yearProgress, streak, jumpTo, parseState, plural, groupProgress, activeHabits, countOn, cupSizes, doctorDue, growth } from './core.js';
 
 const START = '2027-01-01'; // п'ятниця
 const plant = (...ids) => {
@@ -67,7 +67,7 @@ test('перехід на рівень і повернення того само
 });
 
 test('усі звички можна довести до цвітіння за рік, починаючи у свою хвилю', () => {
-  for (const h of HABITS) {
+  for (const h of HABITS.filter((x) => x.levels)) {
     assert.equal(h.levels.length, 4);
     const s = emptyState();
     const start = addDays(START, h.wave * 7);
@@ -75,12 +75,12 @@ test('усі звички можна довести до цвітіння за �
     s.log[h.id] = {};
     mark(s, h.id, start, 365 - h.wave * 7, h.ml ? [3000] : 12);
     assert.equal(derive(s, h.id, '2027-12-31').stage, 4, h.id);
-    if (h.id !== 'books') assert.equal(yearProgress(s, h.id, '2027-12-31'), 1, h.id);
+    assert.equal(yearProgress(s, h.id, '2027-12-31'), 1, h.id);
   }
 });
 
 test('кроки таймера ділять час порівну на ціле число секунд', () => {
-  for (const h of HABITS) for (const l of h.levels) {
+  for (const h of HABITS) for (const l of h.levels ?? []) {
     if (l.timer?.steps) assert.ok([20, 30].includes((l.timer.min * 60) / l.timer.steps.length), `${h.id}: ${l.title}`);
   }
 });
@@ -112,13 +112,13 @@ test('імпорт: своя копія відновлюється, сміття
     v: 1,
     habits: { teeth: { start: '2027-02-31' }, water: { start: START, jumps: { [START]: 99 } }, nope: { start: START } },
     log: { water: { [START]: -5, '0001-01-01': 3, '2027-01-02': 3, '2027-01-03': [200, -1, 'x', 99999, 400], '2027-01-04': ['x'] }, floss: { [START]: -5, '2027-01-02': 999 } },
-    books: [{ t: 5 }, 'x'],
+    books: [{ t: 5 }, 'x', { t: 5, d: START }],
   }));
   assert.deepEqual(Object.keys(dirty.habits), ['water']);
   assert.deepEqual(dirty.habits.water.jumps, {});
   assert.deepEqual(dirty.log.water, { '2027-01-02': [250, 250, 250], '2027-01-03': [200, 400] });
   assert.deepEqual(dirty.log.floss, { '2027-01-02': 30 });
-  assert.deepEqual(dirty.books, []);
+  assert.deepEqual(dirty.books, [{ t: '', d: START }]);
 });
 
 test('вода: порції додаються, серія їх бачить, старі склянки стають порціями по 250 мл', () => {
@@ -158,6 +158,19 @@ test('запитання про лікарів: одразу, а після ві
   const kept = parseState(JSON.stringify(s));
   assert.deepEqual([0, 6, 7, 30].map((n) => doctorDue(kept, addDays(START, n))), [false, false, true, true]);
   assert.equal(parseState(JSON.stringify({ ...s, doctor: 'x' })).doctor, null);
+});
+
+test('книги: рослина росте що три книги, старі дані зі щоденним читанням відкриваються', () => {
+  const s = plant('books');
+  s.habits.books.jumps = { [START]: 2 };
+  mark(s, 'books', START, 5);
+  const grown = [0, 1, 3, 11, 12, 15].map((n) => {
+    s.books = Array.from({ length: n }, () => ({ t: '', d: START }));
+    return growth(parseState(JSON.stringify(s)), 'books', START).stage;
+  });
+  assert.deepEqual(grown, [0, 0, 1, 3, 4, 4]);
+  assert.equal(yearProgress(s, 'books', START), 1);
+  assert.equal(streak(parseState(JSON.stringify(s)), addDays(START, 4)), 5);
 });
 
 test('множина', () => {
