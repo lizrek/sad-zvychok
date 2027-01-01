@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Сад звичок</title>
+<meta name="description" content="Маленькі щоденні кроки, з яких виростають звички.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#bfe3ff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#221a4a" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="main"><noscript>Саду потрібен JavaScript.</noscript></main>
+<nav id="tabs" aria-label="Розділи" hidden>
+  <a href="#today"><span aria-hidden="true">🌤️</span>Сьогодні</a>
+  <a href="#garden"><span aria-hidden="true">🪴</span>Сад</a>
+  <a href="#more"><span aria-hidden="true">🧺</span>Ще</a>
+</nav>
+<dialog id="detail" aria-label="Звичка"></dialog>
+<dialog id="timer" aria-label="Таймер"></dialog>
+<dialog id="party" aria-label="Новий рівень"></dialog>
+<div id="toast" role="status"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
