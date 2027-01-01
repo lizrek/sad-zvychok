@@ -1,6 +1,6 @@
 import { HABITS, byId, BOOK_GOAL } from './habits.js';
 import {
-  MAX_COUNT, isoOf, addDays, daysBetween, mondayOf, weekDays, emptyState, countOn, derive, yearProgress,
+  MAX_COUNT, isPortion, cupSizes, isoOf, addDays, daysBetween, mondayOf, weekDays, emptyState, countOn, derive, yearProgress,
   activeHabits, groupProgress, streak, jumpTo, suggestedDate, parseState, plural,
 } from './core.js';
 import { plant } from './plant.js';
@@ -60,16 +60,23 @@ function toast(msg) {
 }
 
 // ---------- дії ----------
+// value — число позначок, а для води список порцій у мл
 function setCount(id, date, value) {
-  const count = Math.max(0, Math.min(MAX_COUNT, value));
+  const entry = Array.isArray(value) ? value : Math.max(0, Math.min(MAX_COUNT, value));
   const before = derive(state, id, date);
   const days = { ...state.log[id] };
-  if (count) days[date] = count;
+  const added = Array.isArray(entry) ? entry.length : entry;
+  if (added) days[date] = entry;
   else delete days[date];
   save({ ...state, log: { ...state.log, [id]: days } });
   const after = derive(state, id, date);
-  if (count) navigator.vibrate?.(after.done && !before.done ? [20, 40, 30] : 12);
+  if (added) navigator.vibrate?.(after.done && !before.done ? [20, 40, 30] : 12);
   if (after.full && !before.full && after.lvl === before.lvl) celebrate(byId[id], after);
+}
+const portions = () => state.log.water?.[view] ?? [];
+function pour(ml) {
+  if (!isPortion(ml)) return toast('Введи ціле число від 10 до 3000 мл.');
+  return setCount('water', view, [...portions(), ml]);
 }
 function plantHabits(ids) {
   const habits = { ...state.habits };
@@ -121,13 +128,24 @@ function control(h, d) {
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13l5 5 9-11"/></svg></button>`;
 }
 
+function waterBox(d) {
+  const last = portions().at(-1);
+  return `<div class="water">
+    <div class="sum"><b aria-live="polite">${d.count} з ${d.level.target} мл</b>
+      ${last ? `<button class="link" data-act="unpour" data-k="unpour">Скасувати ${last} мл</button>` : ''}</div>
+    ${bar(Math.min(1, d.count / d.level.target), 'Вода за день')}
+    <div class="cups">${cupSizes(state).map((ml) => `<button class="chip" data-act="pour" data-ml="${ml}" data-k="cup-${ml}" aria-label="Додати ${ml} мл">+${ml}</button>`).join('')}</div>
+    <form data-form="water" novalidate><label class="sr" for="ml">Інша порція, мілілітри</label>
+      <input id="ml" type="number" inputmode="numeric" min="10" max="3000" step="1" placeholder="Інша, мл"><button class="btn">Додати</button></form></div>`;
+}
+
 function card(h) {
   const d = derive(state, h.id, view);
   const c = countOn(state, h.id, view);
   const week = h.freq === 'week'
     ? `<div class="week"><span class="dots" aria-hidden="true">${weekDays(view).map((x) => `<i class="${countOn(state, h.id, x) ? 'on' : ''}${x === view ? ' now' : ''}"></i>`).join('')}</span>
        <span>${d.count} з ${d.level.target} цього тижня</span></div>` : '';
-  const pips = h.freq === 'day' && d.level.target > 1
+  const pips = h.freq === 'day' && d.level.target > 1 && !h.ml
     ? `<div class="pips" aria-hidden="true">${Array.from({ length: d.level.target }, (_, i) => `<i class="${i < c ? 'on' : ''}"></i>`).join('')}</div>` : '';
   return `<article class="card${d.done ? ' done' : ''}" style="--c:${h.color}">
     <button class="tile" data-act="open" data-id="${h.id}" data-k="tile-${h.id}" aria-label="Докладніше: ${h.name}">${h.emoji}</button>
@@ -136,7 +154,7 @@ function card(h) {
       <p>${d.level.how}</p>
       ${week}${pips}
     </div>
-    ${control(h, d)}
+    ${h.ml ? waterBox(d) : control(h, d)}
     <div class="foot">
       ${bar(d.n / d.level.need, `${h.name}, рівень ${d.lvl + 1}`, h.color)}
       <span>${d.full ? (d.lvl === 3 ? 'Цвіте 🌸' : 'Рівень пройдено ✨') : `Рівень ${d.lvl + 1}: ${levelText(h, d)}`}</span>
@@ -439,6 +457,8 @@ const ACTIONS = {
   toggle: ({ id }) => setCount(id, view, countOn(state, id, view) ? 0 : 1),
   inc: ({ id }) => setCount(id, view, countOn(state, id, view) + 1),
   dec: ({ id }) => setCount(id, view, countOn(state, id, view) - 1),
+  pour: ({ ml }) => pour(+ml),
+  unpour: () => setCount('water', view, portions().slice(0, -1)),
   day: ({ d }) => { view = addDays(view, +d); render(); },
   open: ({ id }) => { openId = id; $('#detail').innerHTML = detail(byId[id]); $('#detail').showModal(); $('#detail').scrollTop = 0; },
   close: (_, el) => el.closest('dialog').close(),
@@ -486,6 +506,7 @@ document.addEventListener('change', (e) => {
 document.addEventListener('submit', (e) => {
   e.preventDefault();
   const input = e.target.querySelector('input');
+  if (e.target.dataset.form === 'water') { pour(Number(input.value)); return; }
   const t = input.value.trim();
   if (!t) return;
   const book = e.target.dataset.form === 'book';

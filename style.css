@@ -73,6 +73,13 @@ main > section, main > .hint { margin-top: 24px; }
 .stepper .plus { width: 56px; height: 56px; border: 3px solid color-mix(in srgb, var(--c) 62%, var(--ink)); }
 .stepper .plus.on { background: var(--c); color: #1d1230; }
 .stepper span { font-variant-numeric: tabular-nums; }
+.water { grid-column: 1 / -1; display: grid; gap: 10px; }
+.water .sum { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0 12px; min-height: 44px; font-variant-numeric: tabular-nums; }
+.water .bar { height: 16px; }
+.cups { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.cups .chip { padding: 6px 2px; background: color-mix(in srgb, var(--c) 34%, var(--card)); font-variant-numeric: tabular-nums; }
+.water form { display: flex; gap: 8px; }
+.water input { flex: 1; width: 0; }
 .pips, .week { display: flex; gap: 4px; margin-top: 8px; }
 .pips i { flex: 1; max-width: 26px; height: 9px; border-radius: 5px; background: var(--track); }
 .pips i.on { background: var(--c); }

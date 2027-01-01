@@ -3,6 +3,7 @@
 import { HABITS, byId, BOOK_GOAL } from './habits.js';
 
 export const MAX_COUNT = 30;
+export const isPortion = (ml) => Number.isInteger(ml) && ml >= 10 && ml <= 3000;
 
 const pad = (n) => String(n).padStart(2, '0');
 // Полудень, щоб переведення годинника не зсувало дату.
@@ -19,7 +20,18 @@ export const weekDays = (iso) => Array.from({ length: 7 }, (_, i) => addDays(mon
 
 export const emptyState = () => ({ v: 1, habits: {}, log: {}, books: [], health: [] });
 
-export const countOn = (state, id, date) => state.log[id]?.[date] ?? 0;
+// День води — список порцій у мл ([200, 400]), решта звичок — число позначок.
+export const countOn = (state, id, date) => {
+  const x = state.log[id]?.[date] ?? 0;
+  return Array.isArray(x) ? x.reduce((a, b) => a + b, 0) : x;
+};
+
+// Кнопки порцій: чотири останні розміри, поки їх мало — типові.
+export function cupSizes(state) {
+  const days = Object.entries(state.log.water ?? {}).sort(([a], [b]) => (a < b ? 1 : -1));
+  const recent = days.flatMap(([, portions]) => [...portions].reverse());
+  return [...new Set([...recent, 200, 300, 500])].slice(0, 4).sort((a, b) => a - b);
+}
 
 const periodCount = (state, h, period) =>
   h.freq === 'day'
@@ -77,7 +89,7 @@ export function groupProgress(state, habits, date) {
 
 // Дні поспіль, коли зроблено хоч щось. Один пропуск прощається, два поспіль обривають серію.
 export function streak(state, today) {
-  const active = new Set(Object.values(state.log).flatMap((days) => Object.keys(days).filter((d) => days[d] > 0)));
+  const active = new Set(Object.keys(state.log).flatMap((id) => Object.keys(state.log[id]).filter((d) => countOn(state, id, d) > 0)));
   let d = active.has(today) ? today : addDays(today, -1);
   let total = 0;
   for (let gap = 0; gap < 2; d = addDays(d, -1)) {
@@ -114,15 +126,19 @@ export function parseState(json) {
   const raw = JSON.parse(json);
   if (!isObj(raw) || raw.v !== 1 || !isObj(raw.habits) || !isObj(raw.log)) throw new Error('not a backup');
   const s = emptyState();
-  for (const { id, levels } of HABITS) {
+  for (const { id, levels, ml } of HABITS) {
     const hs = raw.habits[id];
     if (isObj(hs) && isDate(hs.start)) {
       const jumps = Object.entries(isObj(hs.jumps) ? hs.jumps : {}).filter(([d, l]) => isDate(d) && Number.isInteger(l) && levels[l]);
       s.habits[id] = { start: hs.start, paused: hs.paused === true, jumps: Object.fromEntries(jumps) };
     }
     if (isObj(raw.log[id])) {
-      const days = Object.entries(raw.log[id]).filter(([d, c]) => isDate(d) && Number.isInteger(c) && c > 0);
-      s.log[id] = Object.fromEntries(days.map(([d, c]) => [d, Math.min(c, MAX_COUNT)]));
+      const days = Object.entries(raw.log[id]).filter(([d]) => isDate(d)).map(([d, c]) => {
+        if (ml && Array.isArray(c)) return [d, c.filter(isPortion)];
+        const n = Number.isInteger(c) ? Math.max(0, Math.min(c, MAX_COUNT)) : 0;
+        return [d, ml ? Array(n).fill(250) : n]; // перша версія рахувала воду склянками по 250 мл
+      });
+      s.log[id] = Object.fromEntries(days.filter(([, c]) => (ml ? c.length : c)));
     }
   }
   const list = (xs) => (Array.isArray(xs) ? xs.filter((x) => isObj(x) && text(x.t) && isDate(x.d)) : []);

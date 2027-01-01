@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { HABITS } from './habits.js';
-import { addDays, mondayOf, emptyState, derive, yearProgress, streak, jumpTo, parseState, plural, groupProgress, activeHabits } from './core.js';
+import { addDays, mondayOf, emptyState, derive, yearProgress, streak, jumpTo, parseState, plural, groupProgress, activeHabits, countOn, cupSizes } from './core.js';
 
 const START = '2027-01-01'; // п'ятниця
 const plant = (...ids) => {
@@ -33,9 +33,9 @@ test('денний рівень: відкривається наступного
 
 test('пропуски не обнуляють рівень, неповний день не рахується', () => {
   const s = plant('water');
-  mark(s, 'water', START, 3, 6);
-  mark(s, 'water', addDays(START, 3), 1, 5);
-  mark(s, 'water', addDays(START, 20), 2, 6);
+  mark(s, 'water', START, 3, [200, 400, 900]);
+  mark(s, 'water', addDays(START, 3), 1, [500, 990]);
+  mark(s, 'water', addDays(START, 20), 2, [1500]);
   assert.equal(derive(s, 'water', addDays(START, 30)).n, 5);
 });
 
@@ -73,7 +73,7 @@ test('усі звички можна довести до цвітіння за �
     const start = addDays(START, h.wave * 7);
     s.habits[h.id] = { start };
     s.log[h.id] = {};
-    mark(s, h.id, start, 365 - h.wave * 7, 12);
+    mark(s, h.id, start, 365 - h.wave * 7, h.ml ? [3000] : 12);
     assert.equal(derive(s, h.id, '2027-12-31').stage, 4, h.id);
     if (h.id !== 'books') assert.equal(yearProgress(s, h.id, '2027-12-31'), 1, h.id);
   }
@@ -98,7 +98,7 @@ test('серія: один пропуск прощається, два — ні'
 
 test('прогрес дня не перевищує 100% від зайвих склянок', () => {
   const s = plant('water', 'floss');
-  s.log.water[START] = 12;
+  s.log.water[START] = [3000];
   assert.equal(groupProgress(s, activeHabits(s, START), START), 0.5);
 });
 
@@ -111,13 +111,34 @@ test('імпорт: своя копія відновлюється, сміття
   const dirty = parseState(JSON.stringify({
     v: 1,
     habits: { teeth: { start: '2027-02-31' }, water: { start: START, jumps: { [START]: 99 } }, nope: { start: START } },
-    log: { water: { [START]: -5, '0001-01-01': 3, '2027-01-02': 999 } },
+    log: { water: { [START]: -5, '0001-01-01': 3, '2027-01-02': 3, '2027-01-03': [200, -1, 'x', 99999, 400], '2027-01-04': ['x'] }, floss: { [START]: -5, '2027-01-02': 999 } },
     books: [{ t: 5 }, 'x'], health: 'x',
   }));
   assert.deepEqual(Object.keys(dirty.habits), ['water']);
   assert.deepEqual(dirty.habits.water.jumps, {});
-  assert.deepEqual(dirty.log.water, { '2027-01-02': 30 });
+  assert.deepEqual(dirty.log.water, { '2027-01-02': [250, 250, 250], '2027-01-03': [200, 400] });
+  assert.deepEqual(dirty.log.floss, { '2027-01-02': 30 });
   assert.deepEqual([dirty.books, dirty.health], [[], []]);
+});
+
+test('вода: порції додаються, серія їх бачить, старі склянки стають порціями по 250 мл', () => {
+  const s = plant('water');
+  s.log.water[START] = [200, 400, 350];
+  assert.equal(countOn(s, 'water', START), 950);
+  assert.equal(streak(s, START), 1);
+  assert.deepEqual(parseState(JSON.stringify(s)).log, { water: s.log.water });
+  const old = plant('water');
+  mark(old, 'water', START, 7, 6);
+  const moved = parseState(JSON.stringify(old));
+  assert.equal(countOn(moved, 'water', START), 1500);
+  assert.equal(derive(moved, 'water', addDays(START, 7)).lvl, 1);
+});
+
+test('кнопки порцій: типові, далі останні розміри', () => {
+  const s = plant('water');
+  assert.deepEqual(cupSizes(emptyState()), [200, 300, 500]);
+  s.log.water = { '2027-01-02': [450, 180], [START]: [700, 330, 250] };
+  assert.deepEqual(cupSizes(s), [180, 250, 330, 450]);
 });
 
 test('множина', () => {
