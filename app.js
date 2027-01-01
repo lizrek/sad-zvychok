@@ -250,7 +250,7 @@ function screenWelcome() {
 
 function shelf() {
   return `<section><h3>Полиця: ${state.books.length} з ${BOOK_GOAL}</h3>
-    <div class="shelf" aria-hidden="true">${Array.from({ length: Math.max(BOOK_GOAL, state.books.length) }, (_, i) => `<i class="${i < state.books.length ? 'on' : ''}" style="--h:${[78, 92, 84, 100, 74, 88][i % 6]}%;--hue:${(i * 47) % 360}"></i>`).join('')}</div>
+    <div class="shelf" aria-hidden="true">${Array.from({ length: Math.max(BOOK_GOAL, state.books.length) }, (_, i) => `<i class="${i < state.books.length ? 'on' : ''}" style="--h:${[78, 92, 84, 100, 74, 88][i % 6]}%;--c:${['#ff9cc7', '#8fcbff', '#b99bff'][i % 3]}"></i>`).join('')}</div>
     <form data-form="book" class="row"><label class="sr" for="book">Назва дочитаної книги</label><input id="book" maxlength="200" required placeholder="Назва дочитаної книги" autocomplete="off"><button class="btn">Додати</button></form>
     <ul class="list">${state.books.map((b, i) => `<li><span>${esc(b.t)}<small>${fmt(b.d)}</small></span><button class="x" data-act="rmbook" data-i="${i}" aria-label="Прибрати: ${esc(b.t)}">×</button></li>`).join('')}</ul></section>`;
 }
